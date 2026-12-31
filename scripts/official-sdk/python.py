@@ -1,0 +1,21 @@
+import datetime, os, sys
+sys.path.insert(0, os.environ['SDK_DIR'])
+from tgasdk.sdk import *
+
+url, app, acc, guest, mode = (os.environ[k] for k in ('SERVER_URL', 'APP_ID', 'ACCOUNT', 'GUEST', 'MODE'))
+consumer = {'debug': lambda: TDDebugConsumer(url, app), 'async': lambda: TDAsyncBatchConsumer(url, app), 'batch': lambda: TDBatchConsumer(url, app, compress=True)}[mode]()
+t = TDAnalytics(consumer, strict=True, enable_uuid=True)
+t.set_super_properties({'channel': '抖音'})
+t.track(guest, None, 'sdk_event', {'num': 1, 'text': '中文 & "引号" + 100%', 'flag': True, 'when': datetime.datetime(2026, 1, 1, 8), 'list': ['甲', '乙'], 'obj': {'k': 1}, 'objs': [{'k': 1}, {'k': 2}]})
+t.track(guest, acc, 'sdk_event', {'num': 2})
+t.track_first(guest, acc, 'sdk_first', acc, {'num': 1})
+t.user_set(guest, acc, {'nick': '小明', 'tmp': 1})
+t.user_setOnce(guest, acc, {'first_src': 'a'})
+t.user_setOnce(guest, acc, {'first_src': 'b'})
+t.user_add(guest, acc, {'score': 5})
+t.user_add(guest, acc, {'score': 3})
+t.user_append(guest, acc, {'tags': ['x', 'y']})
+t.user_uniq_append(guest, acc, {'tags': ['y', 'z']})
+t.user_unset(guest, acc, ['tmp'])
+t.flush()
+t.close()

@@ -1,0 +1,22 @@
+{
+  "name": "@gda/sdk",
+  "version": "0.1.0",
+  "description": "轻量埋点 SDK：Web、微信/抖音小游戏、Cocos Creator",
+  "type": "module",
+  "main": "dist/gda-sdk.cjs",
+  "module": "dist/gda-sdk.mjs",
+  "types": "dist/index.d.ts",
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "node build.mjs"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/gda-sdk.mjs",
+      "require": "./dist/gda-sdk.cjs"
+    }
+  }
+}

@@ -1,0 +1,30 @@
+{
+  "name": "game-data-analytics",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "build": "npm run build -w packages/sdk && npm run build -w apps/web && npm run build -w apps/server",
+    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p apps/web/tsconfig.json",
+    "test": "vitest run",
+    "test:unit": "vitest run tests/unit",
+    "dev:clickhouse": "docker compose -f docker-compose.yml -f deploy/docker-compose.dev.yml up -d clickhouse",
+    "dev:collector": "node --watch apps/server/src/collector/main.ts",
+    "dev:api": "node --watch apps/server/src/api/main.ts",
+    "dev:web": "npm run dev -w apps/web"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.5",
+    "esbuild": "^0.28.2",
+    "playwright": "^1.66.1",
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2"
+  }
+}

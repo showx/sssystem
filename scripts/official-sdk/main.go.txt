@@ -1,0 +1,42 @@
+package main
+
+import (
+	"os"
+	"time"
+
+	"github.com/ThinkingDataAnalytics/go-sdk/v2/src/thinkingdata"
+)
+
+func check(err error) {
+	if err != nil {
+		panic(err)
+	}
+}
+
+func main() {
+	url, app, acc, guest := os.Getenv("SERVER_URL"), os.Getenv("APP_ID"), os.Getenv("ACCOUNT"), os.Getenv("GUEST")
+	var consumer thinkingdata.TDConsumer
+	var err error
+	if os.Getenv("MODE") == "debug" {
+		consumer, err = thinkingdata.NewDebugConsumer(url, app)
+	} else {
+		consumer, err = thinkingdata.NewBatchConsumer(url, app)
+	}
+	check(err)
+	t := thinkingdata.New(consumer)
+	type m = map[string]interface{}
+	t.SetSuperProperties(m{"channel": "抖音"})
+	check(t.Track("", guest, "sdk_event", m{"num": 1, "text": "中文 & \"引号\" + 100%", "flag": true, "when": time.UnixMilli(1767225600000), "list": []string{"甲", "乙"}, "obj": m{"k": 1}, "objs": []interface{}{m{"k": 1}, m{"k": 2}}}))
+	check(t.Track(acc, guest, "sdk_event", m{"num": 2}))
+	check(t.TrackFirst(acc, guest, "sdk_first", acc, m{"num": 1}))
+	check(t.UserSet(acc, guest, m{"nick": "小明", "tmp": 1}))
+	check(t.UserSetOnce(acc, guest, m{"first_src": "a"}))
+	check(t.UserSetOnce(acc, guest, m{"first_src": "b"}))
+	check(t.UserAdd(acc, guest, m{"score": 5}))
+	check(t.UserAdd(acc, guest, m{"score": 3}))
+	check(t.UserAppend(acc, guest, m{"tags": []string{"x", "y"}}))
+	check(t.UserUniqAppend(acc, guest, m{"tags": []string{"y", "z"}}))
+	check(t.UserUnset(acc, guest, []string{"tmp"}))
+	check(t.Flush())
+	check(t.Close())
+}

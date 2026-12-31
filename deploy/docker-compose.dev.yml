@@ -1,0 +1,5 @@
+# 本地开发：把 ClickHouse 端口开放给宿主机
+services:
+  clickhouse:
+    ports:
+      - "127.0.0.1:18123:8123"

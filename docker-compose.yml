@@ -1,0 +1,86 @@
+name: gda
+
+x-app: &app
+  image: gda-app:latest
+  build:
+    context: .
+    args:
+      NPM_REGISTRY: ${NPM_REGISTRY:-https://registry.npmjs.org}
+  restart: unless-stopped
+  init: true
+  environment: &env
+    CLICKHOUSE_URL: http://clickhouse:8123
+    CLICKHOUSE_USER: gda
+    CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD:-gda-internal}
+    APP_NAME: ${APP_NAME:-}
+    PUBLIC_COLLECTOR_URL: ${PUBLIC_COLLECTOR_URL:-}
+    TRUST_PROXY: ${TRUST_PROXY:-}
+    SECURE_COOKIE: ${SECURE_COOKIE:-}
+    COLLECTOR_INTERNAL_URL: http://collector:8991
+    RATE_LIMIT_IP_RPS: ${RATE_LIMIT_IP_RPS:-}
+    RATE_LIMIT_APP_EPS: ${RATE_LIMIT_APP_EPS:-}
+    MAX_BODY_MB: ${MAX_BODY_MB:-}
+    WAL_MAX_GB: ${WAL_MAX_GB:-}
+  volumes:
+    - app-data:/data
+  logging: &logging
+    driver: json-file
+    options: { max-size: 20m, max-file: "5" }
+
+services:
+  clickhouse:
+    image: clickhouse/clickhouse-server:26.8
+    restart: unless-stopped
+    environment:
+      CLICKHOUSE_USER: gda
+      CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD:-gda-internal}
+      CLICKHOUSE_DB: gda
+      CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT: "0"
+    volumes:
+      - clickhouse-data:/var/lib/clickhouse
+      - ./deploy/clickhouse-config.xml:/etc/clickhouse-server/config.d/gda.xml:ro
+    ulimits:
+      nofile: { soft: 262144, hard: 262144 }
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "-", "http://127.0.0.1:8123/ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+    logging: *logging
+    # 不对外暴露端口，只有同一个 compose 网络里的服务能访问
+
+  # 上报接口。不等 ClickHouse 就绪：它不可用时数据先落盘，恢复后自动入库
+  collector:
+    <<: *app
+    command: ["node", "dist/collector/main.js"]
+    stop_grace_period: 60s
+    ports:
+      - "${COLLECTOR_PORT:-8991}:8991"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8991/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+
+  # 管理端：页面和查询接口
+  web:
+    <<: *app
+    command: ["node", "dist/api/main.js"]
+    depends_on:
+      collector: { condition: service_healthy }
+      clickhouse: { condition: service_healthy }
+    ports:
+      - "${WEB_PORT:-8080}:8080"
+    environment:
+      <<: *env
+      # 页面里展示的上报地址用宿主机上的端口
+      COLLECTOR_PORT: ${COLLECTOR_PORT:-8991}
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8080/api/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+
+volumes:
+  app-data:
+  clickhouse-data:
